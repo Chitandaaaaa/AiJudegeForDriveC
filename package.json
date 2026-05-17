@@ -1,0 +1,35 @@
+{
+  "name": "ai-judge-for-drive-c",
+  "version": "1.0.0",
+  "description": "AI 裁判 · C盘版 — AI-powered C: drive cleanup advisor",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.main.json && vite build && electron-builder",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.10.0",
+    "electron-store": "10.0.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "7.6.13",
+    "@vitejs/plugin-react": "4.3.4",
+    "autoprefixer": "10.4.20",
+    "electron": "33.3.1",
+    "electron-builder": "25.1.8",
+    "lucide-react": "0.468.0",
+    "postcss": "8.4.49",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "@types/react": "19.0.1",
+    "@types/react-dom": "19.0.1",
+    "tailwindcss": "4.0.0",
+    "@tailwindcss/vite": "4.0.0",
+    "typescript": "5.7.3",
+    "vite": "6.0.7",
+    "vite-plugin-electron": "0.28.8",
+    "vite-plugin-electron-renderer": "0.14.6",
+    "zustand": "5.0.3"
+  }
+}
