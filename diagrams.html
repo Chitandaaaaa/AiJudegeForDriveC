@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AI裁判 · C盘版 — 流程时序图</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 0; background: #fff; }
+  h1 { padding: 24px 0 0 24px; font-size: 22px; }
+  h2 { border-bottom: 2px solid #3B82F6; padding-bottom: 8px; margin-top: 48px; padding-top: 16px; }
+  h3 { color: #6B7280; margin-top: 32px; }
+  .mermaid { margin: 24px 0; padding: 20px; background: #F9FAFB; border-radius: 8px; border: 1px solid #E5E7EB; }
+  .key-points { background: #EFF6FF; border-left: 4px solid #3B82F6; padding: 12px 16px; margin: 16px 0; border-radius: 4px; }
+  .key-points ul { margin: 4px 0; padding-left: 20px; }
+
+  nav { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: #1E293B; color: #CBD5E1; overflow-y: auto; z-index: 100; }
+  nav h3 { color: #F1F5F9; padding: 20px 16px 12px; margin: 0; font-size: 15px; border-bottom: 1px solid #334155; }
+  nav a { display: block; padding: 8px 16px; color: #94A3B8; text-decoration: none; font-size: 13px; border-left: 3px solid transparent; transition: all 0.15s; }
+  nav a:hover { color: #F1F5F9; background: #334155; border-left-color: #3B82F6; }
+  nav a.active { color: #F1F5F9; background: #0F172A; border-left-color: #3B82F6; font-weight: 600; }
+  nav a.sub { padding-left: 28px; font-size: 12px; }
+
+  main { margin-left: 240px; max-width: 960px; padding: 0 32px 80px; }
+  html { scroll-behavior: smooth; }
+</style>
+</head>
+<body>
+<nav>
+  <h3>📋 时序图目录</h3>
+  <a href="#s1">场景一：应用启动</a>
+  <a href="#s2">场景二：单个分析</a>
+  <a href="#s3">场景三：缓存命中</a>
+  <a href="#s4">场景四：缓存过期</a>
+  <a href="#s5">场景五：全部分析</a>
+  <a href="#s6">场景六：重新扫描</a>
+  <a href="#s7">场景七：设置与测试连接</a>
+  <a href="#s8">场景八：分析出错</a>
+  <a href="#state" style="margin-top:8px;border-top:1px solid #334155;padding-top:12px;">状态流转图</a>
+  <a href="#summary">交互时序汇总</a>
+  <a href="#class-diagram" style="margin-top:8px;border-top:1px solid #334155;padding-top:12px;">主进程类图</a>
+  <a href="#component-diagram">组件依赖图</a>
+  <a href="#data-flow">数据流图</a>
+  <a href="#startup-seq">启动时序</a>
+</nav>
+
+<main>
+<h1>AI 裁判 · C盘版 — 流程时序图</h1>
+
+<h2 id="s1">场景一：应用启动</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程 (React)
+    participant M as 主进程 (Node.js)
+    participant F as 文件系统
+    participant C as SQLite 缓存
+    participant S as 本地存储
+
+    U->>R: 启动应用
+    R->>M: app.ready → init()
+    M->>S: 加载用户设置
+    S-->>M: 返回 endpoint, key, model...
+    alt 未配置 API
+        M-->>R: apiConfigured = false
+        R->>U: 弹出设置弹窗，引导配置
+        U->>R: 填写 API 信息 → 保存
+        R->>M: saveSettings(...)
+        M->>S: 加密存储
+        M->>R: apiConfigured = true
+    end
+    M->>C: 初始化数据库
+    par 并行扫描 4 个区域
+        M->>F: readdir C:\
+        F-->>M: 返回目录列表
+    and
+        M->>F: readdir C:\Users\hammer\
+        F-->>M: 返回目录列表
+    and
+        M->>F: readdir AppData\Local\
+        F-->>M: 返回目录列表
+    and
+        M->>F: readdir AppData\Roaming\
+        F-->>M: 返回目录列表
+    end
+    M-->>R: 逐批推送目录数据 (流式)
+    Note over R: 左侧树逐批渲染，显示进度条
+    M->>C: 查询所有已缓存的分析结果
+    C-->>M: 返回缓存列表
+    M-->>R: 推送缓存命中的 verdict
+    Note over R: 有缓存显示颜色圆点，无缓存显示灰色
+    R->>U: 扫描完成，概览面板就绪
+</pre>
+<div class="key-points"><strong>关键点：</strong>
+<ul>
+  <li>4 个区域 <strong>并行扫描</strong>，充分利用 Node.js 异步 I/O</li>
+  <li>扫描结果 <strong>流式推送</strong> 到渲染进程</li>
+  <li>不自动调 AI，仅从缓存恢复已有结论</li>
+</ul></div>
+
+<h2 id="s2">场景二：单个分析</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant C as SQLite 缓存
+    participant AI as AI API
+
+    U->>R: 选中文件夹 + 点击「分析此文件夹」
+    R->>M: analyze({ path, force: false })
+    R-->>R: 右侧下部 → 分析中状态
+    M->>C: 查询缓存
+    C-->>M: null (无缓存)
+    Note over M: 无缓存 → 调用 AI
+    M->>M: 组装 prompt (路径 + 元数据)
+    M->>AI: POST /v1/chat/completions
+    Note over AI: AI 推理中...
+    AI-->>M: verdict, confidence, description, reasoning, risks
+    M->>C: INSERT 保存结果
+    M-->>R: analysis-result
+    R-->>R: 右侧下部 → 分析完成
+    R-->>R: 左侧目录树 → 更新状态圆点
+</pre>
+<div class="key-points"><strong>关键点：</strong>
+<ul>
+  <li>force: false → 优先走缓存；force: true → 跳过缓存强制调 AI</li>
+  <li>分析中左侧树不受影响，用户可浏览其他目录</li>
+</ul></div>
+
+<h2 id="s3">场景三：缓存命中（7天内 + 大小未变）</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant F as 文件系统
+    participant C as SQLite 缓存
+
+    U->>R: 选中文件夹 (已有绿色圆点)
+    R->>M: get-detail({ path })
+    M->>F: stat 获取当前元数据
+    F-->>M: size: 2.3GB, ...
+    M->>C: 查询缓存
+    C-->>M: verdict: safe, size: 2.3GB, analyzed: 2026-05-14
+    M->>M: 检查: 大小一致 ✓ 且 距今3天 ≤ 7天 ✓
+    Note over M: 缓存有效
+    M-->>R: fromCache: true, verdict, confidence, description...
+    R-->>R: 右侧展示完整 AI 结果
+    Note over R: 标注 "已缓存，分析于 2026-05-14"
+</pre>
+<div class="key-points"><strong>缓存有效性规则：</strong>
+<ul>
+  <li>缓存有效 = 大小未变 AND (现在 - analyzed_at) ≤ 7天</li>
+  <li>缓存过期 = 大小未变 AND (现在 - analyzed_at) > 7天</li>
+  <li>缓存失效 = 大小已变 (无论时间)</li>
+</ul></div>
+
+<h2 id="s4">场景四：缓存过期</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant F as 文件系统
+    participant C as SQLite 缓存
+
+    U->>R: 选中文件夹 (左侧空心圆)
+    R->>M: get-detail({ path })
+    M->>F: stat 获取当前元数据
+    M->>C: 查询缓存
+    C-->>M: verdict: caution, 距今 27 天
+    M->>M: 大小一致 ✓ 但 27天 > 7天 ✗
+    Note over M: 缓存过期
+    M-->>R: fromCache: true, expired: true, ...
+    R-->>R: 展示旧结果 + 过期提示
+    R-->>R: 按钮变为「重新分析」
+    U->>R: 点击「重新分析」
+    R->>M: analyze({ path, force: true })
+    Note over M: 强制调 AI 并更新缓存
+</pre>
+
+<h2 id="s5">场景五：全部分析</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant C as SQLite 缓存
+    participant AI as AI API
+
+    U->>R: 点击「全部分析」
+    R->>M: analyze-all()
+    M->>C: 查询所有有效缓存路径
+    C-->>M: 返回已缓存列表
+    M->>M: 排除有效缓存，得到待分析列表
+    M-->>R: batch-progress { total, remaining }
+    loop 逐批处理 (每批 N 个，默认 5)
+        par 批内并行请求
+            M->>AI: POST (目录A)
+            AI-->>M: verdict, confidence, ...
+        and
+            M->>AI: POST (目录B)
+            AI-->>M: verdict, confidence, ...
+        and
+            M->>AI: POST (目录C)
+            AI-->>M: verdict, confidence, ...
+        end
+        M->>C: 批量保存结果
+        M-->>R: batch-results
+        R-->>R: 更新多个圆点 + 概览刷新
+    end
+    M-->>R: batch-complete
+    R->>U: 提示 "全部分析完成"
+</pre>
+<div class="key-points"><strong>关键点：</strong>
+<ul>
+  <li>排除有效缓存，避免浪费 token</li>
+  <li>逐批并行：每批 N 个目录（默认 5），批内并行请求，批间串行</li>
+  <li>每批完成后刷新 UI，不等全部结束</li>
+</ul></div>
+
+<h2 id="s6">场景六：重新扫描</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant F as 文件系统
+    participant C as SQLite 缓存
+
+    U->>R: 点击「重新扫描」
+    R->>M: rescan()
+    M->>F: 重新 readdir 4 个区域
+    F-->>M: 最新目录列表 + 元数据
+    M->>M: diff 新旧目录列表
+    Note over M: 新增的加入树，消失的移除
+    M->>C: 查询缓存 + 清理已消失目录缓存
+    C-->>M: 已有分析结果
+    M-->>R: 新的完整目录树 + 更新 verdict
+    Note over R: 大小变化 → 缓存失效 → 标记为未分析
+</pre>
+<div class="key-points"><strong>关键点：</strong>
+<ul>
+  <li>重新扫描 <strong>不发 AI</strong>，只更新元数据</li>
+  <li>大小变化的目录 → 标记为未分析</li>
+  <li>已删除的目录 → 从树和缓存中移除</li>
+</ul></div>
+
+<h2 id="s7">场景七：设置与测试连接</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant AI as AI API
+    participant S as 本地加密存储
+
+    U->>R: 打开设置
+    R->>M: get-settings
+    M->>S: 读取并解密
+    S-->>M: endpoint, key, model
+    M-->>R: settings (key 脱敏)
+    U->>R: 修改配置 + 点击「测试连接」
+    R->>M: test-connection({ endpoint, key, model })
+    M->>AI: POST ping (max_tokens: 5)
+    alt 连接成功
+        AI-->>M: 200 OK
+        M-->>R: success: true
+        R->>U: 连接成功
+    else 连接失败
+        AI-->>M: 4xx / 5xx / timeout
+        M-->>R: success: false, error
+        R->>U: 连接失败 + 错误原因
+    end
+    U->>R: 点击「保存设置」
+    R->>M: save-settings(...)
+    M->>S: 加密存储
+</pre>
+
+<h2 id="s8">场景八：分析出错</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as 用户
+    participant R as 渲染进程
+    participant M as 主进程
+    participant AI as AI API
+
+    U->>R: 点击「分析」
+    R->>M: analyze({ path })
+    M->>AI: POST /v1/chat/completions
+    break 网络错误
+        AI-->>M: Network Error
+    end
+    break API 错误
+        AI-->>M: 429 / 401 / 500
+    end
+    break 格式错误
+        AI-->>M: 非 JSON 响应
+    end
+    M-->>R: analysis-error
+    R-->>R: 错误卡片
+    R->>U: 分析失败 [重试] [取消]
+</pre>
+
+<h2 id="state">文件夹状态流转图</h2>
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --> 未分析: 扫描完成
+    未分析 --> 分析中: 用户点分析
+    分析中 --> 已分析: AI返回结果
+    分析中 --> 未知: AI无法判断
+    分析中 --> 错误: 网络或API异常
+    state 已分析 {
+        有效: 7天内且大小未变
+        过期: 超过7天
+        失效: 大小变化
+        有效 --> 过期: 时间推移
+        有效 --> 失效: 大小变化
+        过期 --> 有效: 重新分析
+        失效 --> 有效: 重新分析
+    }
+    未知 --> 分析中: 重新分析
+    错误 --> 分析中: 重试
+    失效 --> 未分析: 标记失效
+</pre>
+
+<h2 id="summary">交互时序汇总</h2>
+<pre class="mermaid">
+flowchart LR
+    subgraph 启动流程
+        A[打开应用] --> B[加载设置]
+        B --> C{API已配置?}
+        C -->|否| D[弹出设置弹窗]
+        D --> B
+        C -->|是| E[自动扫描]
+        E --> F[恢复缓存]
+        F --> G[渲染完成]
+    end
+    subgraph 分析流程
+        H[选中文件夹] --> I[查缓存]
+        I --> J{缓存有效?}
+        J -->|是| K[直接展示]
+        J -->|否| L[调AI分析]
+        L --> M[保存缓存]
+        M --> N[展示结果]
+    end
+    subgraph 全部分析
+        O[点击全部分析] --> P[排除有效缓存]
+        P --> Q[逐个调AI]
+        Q --> R[逐个更新UI]
+        R --> S{还有剩余?}
+        S -->|是| Q
+        S -->|否| T[完成]
+    end
+</pre>
+
+<h2 id="class-diagram">主进程类图</h2>
+<pre class="mermaid">
+classDiagram
+    class App {
+        -BrowserWindow mainWindow
+        +init() void
+        +createWindow() void
+    }
+
+    class Scanner {
+        -AbortController abortController
+        +scanAll() void
+        +scanSingle(path) Promise
+        +rescan() void
+        +cancel() void
+        -scanArea(rootPath) Promise
+        -getMetadata(path) Promise
+        -isReadable(path) Promise
+    }
+
+    class AIClient {
+        -string endpoint
+        -string apiKey
+        -string model
+        +analyze(metadata) Promise
+        +analyzeBatch(metadatas, batchSize) void
+        +cancel() void
+        +testConnection(endpoint, key, model) Promise
+        -buildPrompt(metadata) array
+        -parseResponse(raw) AnalysisResult
+    }
+
+    class CacheManager {
+        -Database db
+        +init() void
+        +get(path) Promise
+        +getBulk(paths) Promise
+        +set(path, result, size) void
+        +delete(paths) void
+        +clear() number
+        +isValid(entry, currentSize) CacheStatus
+    }
+
+    class SettingsManager {
+        -Store store
+        +get() AppSettings
+        +save(settings) void
+        +getApiKey() string
+        +isConfigured() boolean
+    }
+
+    class IPCHandler {
+        -Scanner scanner
+        -AIClient aiClient
+        -CacheManager cache
+        -SettingsManager settings
+        +register(ipcMain) void
+    }
+
+    App --> Scanner: 创建
+    App --> IPCHandler: 创建
+    App --> SettingsManager: 创建
+    IPCHandler --> Scanner: 使用
+    IPCHandler --> AIClient: 使用
+    IPCHandler --> CacheManager: 使用
+    IPCHandler --> SettingsManager: 使用
+    CacheManager --> SettingsManager: 获取缓存天数
+    AIClient --> SettingsManager: 获取API配置
+</pre>
+<div class="key-points"><strong>职责摘要：</strong>
+<ul>
+  <li><strong>Scanner</strong> — 遍历 4 区域第一层，采集元数据，判断可分析性</li>
+  <li><strong>AIClient</strong> — HTTP 调用 AI，构建 prompt，解析返回</li>
+  <li><strong>CacheManager</strong> — SQLite 缓存 CRUD，有效期校验</li>
+  <li><strong>SettingsManager</strong> — electron-store + safeStorage 加密</li>
+  <li><strong>IPCHandler</strong> — 注册所有 IPC 通道，串联各模块</li>
+</ul></div>
+
+<h2 id="component-diagram">组件依赖图</h2>
+<pre class="mermaid">
+graph TB
+    subgraph Entry["入口"]
+        App
+    end
+
+    subgraph Layout["布局组件"]
+        TitleBar
+        StatusBar
+        ContextMenu
+        SettingsDialog
+    end
+
+    subgraph LeftPanel["左侧 40%"]
+        DirectoryTree
+        ScanProgress
+        DirectoryNode
+        StatusBadge
+    end
+
+    subgraph RightPanel["右侧 60%"]
+        DetailPanel
+        OverviewPanel
+        MetadataCard
+        AnalysisPanel
+    end
+
+    subgraph AnalysisStates["AI分析子组件"]
+        AnalysisPlaceholder
+        AnalysisLoading
+        AnalysisCard
+        AnalysisError
+    end
+
+    App --> TitleBar
+    App --> DirectoryTree
+    App --> DetailPanel
+    App --> StatusBar
+    App --> ContextMenu
+    App --> SettingsDialog
+
+    DirectoryTree --> ScanProgress
+    DirectoryTree --> DirectoryNode
+    DirectoryNode --> StatusBadge
+
+    DetailPanel --> OverviewPanel
+    DetailPanel --> MetadataCard
+    DetailPanel --> AnalysisPanel
+
+    AnalysisPanel --> AnalysisPlaceholder
+    AnalysisPanel --> AnalysisLoading
+    AnalysisPanel --> AnalysisCard
+    AnalysisPanel --> AnalysisError
+
+    App -.->|Zustand Store| DirectoryTree
+    App -.->|Zustand Store| DetailPanel
+    App -.->|Zustand Store| StatusBar
+</pre>
+
+<h2 id="data-flow">数据流图</h2>
+<pre class="mermaid">
+flowchart TB
+    subgraph Renderer["渲染进程"]
+        Store[(Zustand Store)]
+        UI[React Components]
+        API[api.ts IPC封装]
+    end
+
+    subgraph Main["主进程"]
+        IPC[IPCHandler]
+        SCN[Scanner]
+        AI[AIClient]
+        CM[CacheManager]
+        SM[SettingsManager]
+    end
+
+    subgraph External["外部"]
+        FS[(文件系统)]
+        DB[(SQLite)]
+        Config[(electron-store)]
+        LLM[AI API]
+    end
+
+    UI -->|订阅/更新| Store
+    UI -->|调用| API
+    API -->|invoke| IPC
+    IPC -->|event| API
+
+    IPC --> SCN
+    IPC --> AI
+    IPC --> CM
+    IPC --> SM
+
+    SCN --> FS
+    AI --> LLM
+    CM --> DB
+    SM --> Config
+</pre>
+
+<h2 id="startup-seq">主进程启动时序</h2>
+<pre class="mermaid">
+sequenceDiagram
+    participant OS
+    participant Electron
+    participant App
+    participant SM as SettingsManager
+    participant CM as CacheManager
+    participant SCN as Scanner
+    participant IPC as IPCHandler
+    participant Win as BrowserWindow
+
+    OS->>Electron: 启动应用
+    Electron->>App: app.ready
+    App->>SM: 加载设置
+    SM-->>App: settings
+    alt 未配置API
+        App->>Win: 创建窗口
+        App->>Win: 触发显示设置弹窗
+    else 已配置
+        App->>CM: 初始化数据库
+        CM-->>App: ready
+        App->>SCN: 创建 Scanner
+        App->>IPC: 创建 IPCHandler
+        App->>IPC: register()
+        App->>Win: 创建窗口，加载 renderer
+        Win-->>App: ready-to-show
+        App->>SCN: scanAll()
+    end
+</pre>
+</main>
+
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(superpowers:brainstorming)",
+      "Bash(Get-ChildItem -Path \"D:\\\\Code\\\\MyProjects\\\\claudecode\\\\AiJudegeForDriveC\" -Recurse -Depth 2)",
+      "Bash(Select-Object Mode, Length, Name, FullName)",
+      "Bash(Select-Object Mode, Name)",
+      "Bash(Format-Table -AutoSize)",
+      "Bash(Get-ChildItem -Path \"D:\\\\Code\\\\MyProjects\\\\claudecode\\\\AiJudegeForDriveC\" -Force -Recurse -Depth 2)",
+      "Bash(Select-Object Mode, LastWriteTime, Length, Name)",
+      "Bash(Get-ChildItem *)",
+      "WebSearch",
+      "mcp__plugin_chrome-devtools-mcp_chrome-devtools__new_page",
+      "Skill(superpowers:writing-plans)",
+      "PowerShell(New-Item *)",
+      "Skill(superpowers:subagent-driven-development)",
+      "PowerShell(git init *)",
+      "PowerShell(git *)"
+    ]
+  }
+}
