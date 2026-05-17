@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --color-verdict-safe: #22C55E;
+  --color-verdict-caution: #EAB308;
+  --color-verdict-danger: #EF4444;
+  --color-verdict-unknown: #8B5CF6;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+
+.drag-region { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
+
+.input {
+  width: 100%;
+  padding: 6px 10px;
+  background: #1E1E1E;
+  border: 1px solid #404040;
+  border-radius: 6px;
+  color: #E5E5E5;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.input:focus { border-color: #3B82F6; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #404040; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #555; }
