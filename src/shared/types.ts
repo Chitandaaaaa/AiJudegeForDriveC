@@ -101,6 +101,7 @@ export const IPC = {
   OVERVIEW: 'overview',
   // cache
   CACHE_CLEAR: 'cache:clear',
+  CACHE_SET: 'cache:set',
   CACHE_STATS: 'cache:stats',
   CACHE_RESTORED: 'cache:restored',
   // settings

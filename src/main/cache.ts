@@ -16,9 +16,12 @@ interface CacheRow {
 
 export class CacheManager {
   private db: Database.Database
-  private getStmt: ReturnType<Database.Database['prepare']>
-  private setStmt: ReturnType<Database.Database['prepare']>
-  private deleteStmt: ReturnType<Database.Database['prepare']>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private getStmt: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private setStmt: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private deleteStmt: any
   private cacheDays: number
 
   constructor(cacheDays: number) {

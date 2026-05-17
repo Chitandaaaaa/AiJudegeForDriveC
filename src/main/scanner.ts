@@ -1,10 +1,13 @@
 import fs from 'fs/promises'
 import { execFile } from 'child_process'
 import { BrowserWindow } from 'electron'
-import { DirMetadata, ScanArea, DirEntry } from '../shared/types'
+import { DirMetadata, ScanArea, DirEntry, Verdict } from '../shared/types'
 import { SCAN_AREAS, isWhitelisted } from './paths'
 import { cache } from './cache'
 import { IPC } from '../shared/types'
+
+const VERDICTS: Verdict[] = ['safe', 'caution', 'danger', 'unknown']
+const parseVerdict = (v: string): Verdict => VERDICTS.includes(v as Verdict) ? (v as Verdict) : 'unknown'
 
 export class Scanner {
   private abortController: AbortController | null = null
@@ -58,7 +61,7 @@ export class Scanner {
       cacheStatus = status
       if (status === 'valid' || status === 'expired') {
         analysis = {
-          verdict: cached.verdict as never,
+          verdict: parseVerdict(cached.verdict),
           confidence: cached.confidence,
           description: cached.description,
           reasoning: cached.reasoning,
@@ -122,7 +125,7 @@ export class Scanner {
           cacheStatus = status
           if (status === 'valid' || status === 'expired') {
             analysis = {
-              verdict: cached.verdict as never,
+              verdict: parseVerdict(cached.verdict),
               confidence: cached.confidence,
               description: cached.description,
               reasoning: cached.reasoning,
@@ -180,7 +183,7 @@ export class Scanner {
     return new Promise((resolve) => {
       execFile(
         'powershell',
-        ['-NoProfile', '-Command', `(Get-Item -Force -LiteralPath '${path}').Attributes.ToString()`],
+        ['-NoProfile', '-Command', `(Get-Item -Force -LiteralPath '${path.replace(/'/g, "''")}').Attributes.ToString()`],
         { timeout: 5000 },
         (error, stdout) => {
           if (error) { resolve('Unknown'); return }

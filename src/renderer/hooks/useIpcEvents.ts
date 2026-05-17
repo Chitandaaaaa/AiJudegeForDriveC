@@ -13,37 +13,43 @@ export function useIpcEvents() {
   } = useStore()
 
   useEffect(() => {
-    const onAppReady = (data: { apiConfigured: boolean }) => {
-      setSettings({ ...useStore.getState().settings!, apiConfigured: data.apiConfigured } as never)
+    const onAppReady = (data: unknown) => {
+      const d = data as { apiConfigured: boolean }
+      const s = useStore.getState().settings
+      if (s) setSettings({ ...s, apiConfigured: d.apiConfigured })
     }
 
-    const onScanProgress = (data: { current: number; total: number }) => {
+    const onScanProgress = (data: unknown) => {
+      const d = data as { current: number; total: number }
       setScanStatus('scanning')
-      setScanProgress(data)
+      setScanProgress(d)
     }
-    const onScanDirectory = (entry: DirEntry) => {
-      addDirectories([entry])
+    const onScanDirectory = (data: unknown) => {
+      addDirectories([data as DirEntry])
     }
     const onScanComplete = () => {
       setScanStatus('done')
       setScanProgress(null)
     }
 
-    const onAnalysisResult = (result: AnalysisResult & { path: string }) => {
-      updateAnalysisResult(result.path, result)
+    const onAnalysisResult = (data: unknown) => {
+      const d = data as AnalysisResult & { path: string }
+      updateAnalysisResult(d.path, d)
     }
-    const onBatchProgress = (data: { total: number; completed: number }) => {
-      setBatchProgress(data)
+    const onBatchProgress = (data: unknown) => {
+      setBatchProgress(data as { total: number; completed: number })
     }
-    const onBatchResults = (data: { results: (AnalysisResult & { path: string })[] }) => {
-      updateAnalysisResults(data.results)
+    const onBatchResults = (data: unknown) => {
+      const d = data as { results: (AnalysisResult & { path: string })[] }
+      updateAnalysisResults(d.results)
     }
     const onBatchComplete = () => {
       setAnalysisStatus('idle')
       setBatchProgress(null)
     }
-    const onAnalysisError = (data: { path: string; error: string }) => {
-      console.error(`Analysis error for ${data.path}: ${data.error}`)
+    const onAnalysisError = (data: unknown) => {
+      const d = data as { path: string; error: string }
+      console.error(`Analysis error for ${d.path}: ${d.error}`)
       setAnalysisStatus('idle')
     }
 

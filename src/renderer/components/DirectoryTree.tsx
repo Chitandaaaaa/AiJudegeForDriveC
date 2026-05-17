@@ -5,6 +5,7 @@ import { ScanProgress } from './ScanProgress'
 import { scanApi } from '../api'
 import { SCAN_AREAS } from '../../main/paths'
 import { useAnalysis } from '../hooks/useAnalysis'
+import type { DirEntry } from '../../shared/types'
 
 export function DirectoryTree() {
   const { directories, scanStatus, scanProgress } = useStore()
@@ -22,7 +23,7 @@ export function DirectoryTree() {
 
   const handleRescan = () => scanApi.start()
 
-  const grouped = new Map<string, typeof Array.from>()
+  const grouped = new Map<string, DirEntry[]>()
   SCAN_AREAS.forEach(a => grouped.set(a.area, []))
   directories.forEach((entry) => {
     const g = grouped.get(entry.area)

@@ -6,7 +6,7 @@ import { StatusBar } from './components/StatusBar'
 import { ContextMenu } from './components/ContextMenu'
 import { SettingsDialog } from './components/SettingsDialog'
 import { useStore } from './store'
-import { settingsApi } from './api'
+import { settingsApi, analyzeApi, cacheApi } from './api'
 import { useIpcEvents } from './hooks/useIpcEvents'
 
 export default function App() {
@@ -20,6 +20,24 @@ export default function App() {
         setSettingsOpen(true)
       }
     })
+  }, [])
+
+  useEffect(() => {
+    const handler = async (e: Event) => {
+      const path = (e as CustomEvent<string>).detail
+      try {
+        const result = await analyzeApi.single(path, false)
+        const dir = useStore.getState().directories.get(path)
+        if (dir) {
+          useStore.getState().updateAnalysisResult(path, result)
+          await cacheApi.save(path, result, dir.metadata.size ?? 0)
+        }
+      } catch (err) {
+        console.error('Double-click analysis failed:', err)
+      }
+    }
+    window.addEventListener('analyze-request', handler)
+    return () => window.removeEventListener('analyze-request', handler)
   }, [])
 
   return (

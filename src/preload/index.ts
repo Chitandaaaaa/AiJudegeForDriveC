@@ -20,7 +20,7 @@ const api = {
   clearCache: () => ipcRenderer.invoke(IPC.CACHE_CLEAR),
   getCacheStats: () => ipcRenderer.invoke(IPC.CACHE_STATS),
   saveCacheEntry: (path: string, result: unknown, size: number) =>
-    ipcRenderer.invoke('cache:set', { path, result, size }),
+    ipcRenderer.invoke(IPC.CACHE_SET, { path, result, size }),
 
   // settings
   getSettings: () => ipcRenderer.invoke(IPC.SETTINGS_GET),

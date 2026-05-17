@@ -1,5 +1,5 @@
 import { ipcMain, BrowserWindow, shell, clipboard } from 'electron'
-import { IPC, DirMetadata } from '../shared/types'
+import { IPC, DirMetadata, AnalysisResult } from '../shared/types'
 import { scanner } from './scanner'
 import { AIClient } from './ai-client'
 import { cache } from './cache'
@@ -62,10 +62,6 @@ export function registerIpcHandlers(win: BrowserWindow): void {
     return { ...result, path }
   })
 
-  ipcMain.handle(IPC.ANALYZE_ALL, async () => {
-    // 渲染进程传入路径列表用 analyze:all:batch
-  })
-
   ipcMain.handle(IPC.ANALYZE_ALL + ':batch', async (_e, args: { paths: string[] }) => {
     const toAnalyze: DirMetadata[] = []
     for (const p of args.paths) {
@@ -106,6 +102,7 @@ export function registerIpcHandlers(win: BrowserWindow): void {
 
   ipcMain.handle(IPC.SETTINGS_SAVE, (_e, s) => {
     settings.save(s)
+    if (typeof s.cacheDays === 'number') cache.setCacheDays(s.cacheDays)
     resetAIClient()
     return { success: true }
   })
@@ -120,8 +117,9 @@ export function registerIpcHandlers(win: BrowserWindow): void {
   })
 
   // === 系统 ===
-  ipcMain.handle(IPC.SHELL_OPEN_EXPLORER, (_e, { path }: { path: string }) => {
-    shell.openPath(path)
+  ipcMain.handle(IPC.SHELL_OPEN_EXPLORER, (_e, { path: p }: { path: string }) => {
+    if (!p.startsWith('C:\\')) return
+    shell.openPath(p)
   })
 
   ipcMain.handle(IPC.CLIPBOARD_COPY, (_e, { text }: { text: string }) => {
@@ -129,7 +127,7 @@ export function registerIpcHandlers(win: BrowserWindow): void {
   })
 
   // === 分析结果保存（由 renderer 在收到 result 事件后调用） ===
-  ipcMain.handle('cache:set', (_e, { path, result, size }: { path: string; result: unknown; size: number }) => {
-    cache.set(path, result as never, size)
+  ipcMain.handle(IPC.CACHE_SET, (_e, { path, result, size }: { path: string; result: AnalysisResult; size: number }) => {
+    cache.set(path, result, size)
   })
 }
