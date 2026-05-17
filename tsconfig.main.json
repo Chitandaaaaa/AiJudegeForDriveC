@@ -4,7 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "outDir": "dist/main",
-    "rootDir": "src"
+    "rootDir": "src",
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": ["src/main/**/*", "src/shared/**/*", "src/preload/**/*"]
 }

@@ -4,7 +4,7 @@ directories:
   output: release
 win:
   target: nsis
-  icon: resources/icon.png
+  icon: resources/icon.svg
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
